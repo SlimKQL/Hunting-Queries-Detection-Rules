@@ -21,4 +21,4 @@ Detections.Ai Community Group
 
 [SlimKQL 2026 Knowledge](https://detections.ai/workspace/group/1b5275d9-4a30-4a11-8718-de08bc85b109/knowledge)
 
-
+[SlimKQL Quantum-safe](https://github.com/SlimKQL/Hunting-Queries-Detection-Rules/tree/main/Quantum-safe)
