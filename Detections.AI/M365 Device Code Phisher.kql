@@ -1,0 +1,17 @@
+let DeviceCodePhisher = dynamic([
+"181.214.147.42",
+"92.62.251.249",
+"37.252.11.196",
+"146.103.38.149",
+"193.109.193.166"]);
+AuditLogs
+| where TimeGenerated > ago(30d)
+| where OperationName == "Register device" and Result =~ "success"
+| mv-expand Target = TargetResources
+| where tostring(Target.type) == "Device"
+| extend UserId = tostring(InitiatedBy.user.userPrincipalName),
+    RegistrationIP = tostring(InitiatedBy.user.ipAddress),
+    DeviceName = tostring(Target.displayName),
+    RegisteredAt = ActivityDateTime
+| where DeviceName has "MH-"
+| where RegistrationIP has_any(DeviceCodePhisher)
