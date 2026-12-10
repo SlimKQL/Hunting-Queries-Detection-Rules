@@ -1,0 +1,23 @@
+let Lookback = 3d; // Adjust duration from Patch Tuesday till now
+let InternetFacingVulnerableIIS =
+DeviceTvmSoftwareVulnerabilities
+| where CveId == "CVE-2026-142748"
+| join DeviceInfo on DeviceId
+| where IsInternetFacing == true and isnotempty(PublicIP)
+| distinct DeviceId;
+DeviceProcessEvents
+| where Timestamp >= ago(Lookback)
+| where DeviceId has_any(InternetFacingVulnerableIIS)
+| where InitiatingProcessFileName =~ "w3wp.exe"
+| where FileName in~ ("bitsadmin.exe","cmd.exe","cscript.exe","certutil.exe","curl.exe","mshta.exe","net.exe","net1.exe","powershell.exe","pwsh.exe","rundll32.exe","regsvr32.exe","schtasks.exe","sc.exe", "wscript.exe","vbc.exe")
+| extend
+    CommandLength = strlen(ProcessCommandLine),
+    CommandPrefix = tostring(split(trim_start(@"[\s""']+", ProcessCommandLine), " ")[0])
+| summarize
+    ExecutionCount = count(),
+    DistinctDevices = dcount(DeviceName),
+    DistinctAccounts = dcount(InitiatingProcessAccountName),
+    AvgLength = round(avg(CommandLength), 1),
+    SampleCommands = make_set(ProcessCommandLine, 5)
+  by InitiatingProcessFileName, FileName, CommandPrefix
+| sort by ExecutionCount desc
