@@ -1,0 +1,25 @@
+// Hunt for NEMESIIS Autohunt Worm
+// https://security.microsoft.com/threatanalytics3/321c3657-b5b7-41e3-b212-a56ed83160f1/analystreport
+
+let lookback = 1h;
+let C2Domains = dynamic(["www.ipdeny.com","ipdeny.com","i.jiancai008.com","ftp.jiancai008.com","i.zhzy999.net","x.trustx.cc"]);
+let ScanPorts = dynamic([80, 443]);
+let IPThreshold = 1000;
+let NemesIISAutoHunt =
+DeviceNetworkEvents
+| where Timestamp > ago(lookback)
+| where RemoteUrl has_any (C2Domains)
+| distinct DeviceId;
+DeviceNetworkEvents
+| where Timestamp > ago(lookback)
+| where DeviceId has_any(NemesIISAutoHunt)
+| where RemotePort in (ScanPorts)
+| where isnotempty(RemoteIP) and ipv4_is_private(RemoteIP) == false
+| summarize
+    DistinctRemoteIPs = dcount(RemoteIP),
+    TotalConnections = count(),
+    PortsTargeted = make_set(RemotePort),
+    InitiatingProcesses = make_set(InitiatingProcessFileName, 5)
+  by DeviceName, bin(Timestamp, lookback)
+| where DistinctRemoteIPs >= IPThreshold
+| order by DistinctRemoteIPs desc
