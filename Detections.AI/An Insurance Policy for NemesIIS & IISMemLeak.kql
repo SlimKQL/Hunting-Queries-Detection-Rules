@@ -1,0 +1,26 @@
+// An Insurance Policy for NemesIIS & IISMemLeak
+// https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/
+
+let lookback = 1h;
+let NemesIISThreats = dynamic([
+"IISNemes.A!gen",
+"IISNemes.A!exchg",
+"IISNemes.A!sp",
+"IISNemes.BB",
+"IISNemes.BC",
+"IISNemes.BD",
+"SuspSharePointInstance.G",
+"SharePointLoadShell.G",
+"IISMemLeak.BT",
+"IISLeak.A"
+]);
+let VulnerableIIS =
+DeviceTvmSoftwareVulnerabilities
+| where CveId == "CVE-2026-142748" or CveId == "CVE-2026-105519"
+| distinct DeviceId;
+DeviceEvents
+| where Timestamp >= ago(lookback)
+| where DeviceId has_any(VulnerableIIS)
+| where ActionType == "AntivirusDetection"
+| extend ParsedFields = parse_json(AdditionalFields)
+| where ParsedFields.ThreatName has_any(NemesIISThreats)
