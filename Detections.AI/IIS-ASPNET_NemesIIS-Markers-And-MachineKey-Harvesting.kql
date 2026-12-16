@@ -1,0 +1,24 @@
+// IIS-ASPNET_NemesIIS-Markers-And-MachineKey-Harvesting
+// https://www.linkedin.com/pulse/nemesiis-threat-research-reports-steven-lim-j1xkc/
+
+let lookback = 7d;
+let InternetFacingDevices = DeviceInfo
+| where Timestamp > ago(lookback)
+| summarize arg_max(Timestamp, PublicIP, IsInternetFacing, OSPlatform, OSVersion) by DeviceId
+| where IsInternetFacing == true and isnotempty(PublicIP);
+DeviceProcessEvents
+| where Timestamp > ago(lookback)
+| where InitiatingProcessFolderPath has_any (@"\inetpub\", @"\Temporary ASP.NET Files\")
+    or InitiatingProcessFileName =~ "w3wp.exe"
+    or ProcessCommandLine has_any ("NEMESIIS", "machineKey", "ValidationKeyInternal", "DecryptionKeyInternal", "s_autogenKeys")
+| where ProcessCommandLine has_any (
+    "NEMESIIS", "machineKey", "ValidationKeyInternal", "DecryptionKeyInternal",
+    "s_autogenKeys", "MachineKeys", "169.254.169.254", "metadata/identity",
+    "computeMetadata", "o_.txt", "nmx_", "nem_"
+)
+    or ProcessCommandLine matches regex @"(?i)(?:\\Windows\\Temp\\|\\AppData\\Local\\Temp\\)(?:o_[a-z0-9]{6}|nmx_[0-9a-f]{8}|nem_[0-9a-f]{8})\.txt"
+| join kind=inner (InternetFacingDevices) on DeviceId
+| project Timestamp, DeviceName, PublicIP, IsInternetFacing, OSPlatform,
+          InitiatingProcessFileName, InitiatingProcessAccountName,
+          FileName, ProcessCommandLine
+| sort by Timestamp desc
