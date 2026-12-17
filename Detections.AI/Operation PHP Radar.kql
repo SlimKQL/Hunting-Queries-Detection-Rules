@@ -1,0 +1,15 @@
+// Operation PHP Radar
+
+let InternetReachable =
+DeviceNetworkEvents
+| where ActionType == "InboundConnectionAccepted"
+| where RemoteIPType in ("Public","FourToSixMapping")
+| extend IP = iff(RemoteIPType == "FourToSixMapping",replace_string(RemoteIP, "::ffff:", ""),RemoteIP)
+| where not(ipv4_is_private(IP) or ipv4_is_in_range(IP, "127.0.0.0/8"))
+| distinct DeviceId;
+DeviceNetworkEvents
+| where InitiatingProcessFileName in~ ("php","php.exe","php-win","php-fpm","php-cgi")
+| where DeviceId has_any(InternetReachable)
+| distinct DeviceName
+| join DeviceInfo on DeviceName
+| summarize arg_max(Timestamp, *) by DeviceName
