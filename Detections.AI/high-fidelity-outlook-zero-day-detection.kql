@@ -1,0 +1,16 @@
+let LookBack = 1h;
+let VulnerableEP =
+DeviceTvmSoftwareVulnerabilities
+| where CveId == "CVE-2026-124194"
+| project DeviceName;
+let EndpointWithNTLMHash = 
+ExposureGraphEdges
+| where EdgeLabel == @"has credentials of"
+| where EdgeProperties.rawData.ntlmHash.ntlmHash == "true"
+| distinct SourceNodeName;
+DeviceNetworkEvents
+| where Timestamp > ago(LookBack)
+| where InitiatingProcessFileName has "outlook.exe"
+| where ActionType == "ConnectionSuccess"
+| where RemotePort == "445" and RemoteIPType == "Public"
+| where DeviceName has_any(VulnerableEP) and DeviceName has_any(EndpointWithNTLMHash)

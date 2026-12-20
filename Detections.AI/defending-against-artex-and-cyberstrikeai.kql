@@ -1,0 +1,17 @@
+let Artex=externaldata(Domain:string) 
+[h'https://threatbook.io/hubfs/Feeds/ARTEX.txt']
+with (format='csv', ignoreFirstRecord=true)
+| extend IPAddress = tostring(split(Domain, ":")[0])
+| distinct IPAddress;
+let CyberStrikeAI=externaldata(Domain:string) 
+[h'https://threatbook.io/hubfs/Feeds/CSAI.txt']
+with (format='csv', ignoreFirstRecord=true)
+| extend IPAddress = tostring(split(Domain, ":")[0])
+| distinct IPAddress;
+DeviceNetworkEvents
+| where Timestamp > ago(30d)
+| where ActionType == "InboundConnectionAccepted"
+| where RemoteIP has_any(Artex) or RemoteIP has_any(CyberStrikeAI)
+| summarize ContactCount = count() by DeviceName, RemoteIP
+//| where ContactCount > 1 // Fine tune to omit discovery hits
+| sort by ContactCount desc 
