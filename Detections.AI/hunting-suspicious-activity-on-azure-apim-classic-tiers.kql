@@ -1,0 +1,29 @@
+let APIMClassicTierServiceName =
+AzureActivity
+| where TimeGenerated > ago(90d)
+| where ResourceProviderValue =~ "MICROSOFT.APIMANAGEMENT"
+| extend ServiceName = tostring(split(_ResourceId, "/")[8])
+| extend SKU = tostring(parse_json(Properties).SKU)
+| where SKU !endswith "V2" and SKU != "Consumption" and isnotempty(SKU)
+| distinct ServiceName;
+let BurstWindow = 5m;
+let BurstThreshold = 25;
+AzureActivity
+| where TimeGenerated > ago(90d)
+| where ResourceProviderValue =~ "MICROSOFT.APIMANAGEMENT"
+| extend ServiceName = tostring(split(_ResourceId, "/")[8])
+| where _ResourceId has_any(APIMClassicTierServiceName)
+| where isnotempty(CallerIpAddress)
+| extend TimeWindow = bin(TimeGenerated, BurstWindow)
+| summarize
+    EventCount = count(),
+    DistinctOperations = dcount(OperationNameValue),
+    Operations = make_set(OperationNameValue, 25),
+    Services = make_set(ServiceName, 25),
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated)
+  by CallerIpAddress, TimeWindow
+| where EventCount >= BurstThreshold
+| project TimeWindow, FirstSeen, LastSeen, CallerIpAddress,
+EventCount, DistinctOperations, Operations, Services
+| order by EventCount desc, TimeWindow desc

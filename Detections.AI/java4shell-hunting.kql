@@ -1,0 +1,28 @@
+let LookBack = 1d;
+let InternetFacing = DeviceNetworkEvents
+| where Timestamp > ago(LookBack)
+| where ActionType == "InboundConnectionAccepted"
+| where InitiatingProcessFileName in~ ("java", "java.exe", "javaw.exe")
+| where RemoteIPType in ("Public", "FourToSixMapping")
+| extend IP =
+    iff(RemoteIPType == "FourToSixMapping",
+        replace_string(RemoteIP, "::ffff:", ""),
+        RemoteIP)
+| where not(ipv4_is_private(IP) or ipv4_is_in_range(IP, "127.0.0.0/8"))
+| distinct DeviceId;
+let InternetFacingOpenJDK = DeviceProcessEvents
+| where Timestamp > ago(LookBack)
+| where FileName in~ ("java", "java.exe", "javaw.exe")
+| where
+    FolderPath contains "openjdk" or ProcessCommandLine contains "openjdk" or ProcessVersionInfoProductName contains "OpenJDK" 
+    or ProcessVersionInfoCompanyName contains "OpenJDK"
+| where DeviceId has_any(InternetFacing)
+| distinct DeviceId;
+DeviceProcessEvents 
+| where Timestamp > ago(LookBack) 
+| where DeviceId has_any(InternetFacingOpenJDK)
+| where InitiatingProcessFileName in~ ("java", "java.exe", "javaw.exe") 
+| where FileName in~ ("sh", "bash", "dash", "zsh", "python", "python3", "perl", "nc", "ncat", "curl", "wget", "cmd.exe", "powershell.exe", "pwsh.exe", 
+"wscript.exe", "cscript.exe", "certutil.exe", "bitsadmin.exe") 
+| project Timestamp, DeviceName, InitiatingProcessFileName, InitiatingProcessCommandLine, FileName, ProcessCommandLine, AccountName, InitiatingProcessAccountName 
+| order by Timestamp desc 

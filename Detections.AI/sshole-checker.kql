@@ -1,0 +1,9 @@
+DeviceNetworkEvents
+| where TimeGenerated > ago(90d)
+| where ActionType == "InboundConnectionAccepted"
+| where LocalPort == 22 and RemoteIPType == "Public"
+| where InitiatingProcessFileName has "sshd"
+| join DeviceInfo on DeviceId
+| summarize arg_max(TimeGenerated, *) by DeviceId
+| summarize OpenSSHCountByDistribution = count() by OSDistribution
+| sort by OpenSSHCountByDistribution desc 
