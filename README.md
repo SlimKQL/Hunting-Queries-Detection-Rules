@@ -23,4 +23,6 @@ Detections.Ai Community Group
 
 [SlimKQL Quantum-safe](https://github.com/SlimKQL/Hunting-Queries-Detection-Rules/tree/main/Quantum-safe)
 
+🧙‍♂️[KQLWizard](https://kqlwizard.com)
+
 [☕️ Buy me a coffee ☕️](https://buymeacoffee.com/kqlwizard)
